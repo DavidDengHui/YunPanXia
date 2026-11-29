@@ -15,11 +15,13 @@
 |---|---|---:|---|
 | 轻量版 | `YunPanXia-Lite.exe` | 11.14 MiB | 已安装 Edge、Chrome 或其他 Chromium 内核浏览器 |
 | 完整版 | `YunPanXia.exe` | 123.42 MiB | 希望内置登录浏览器，不依赖系统浏览器 |
+| 安装版 | `YunPanXia_Setup_1.0.0.exe` | 85.01 MiB | 内置 QtWebEngine，提供安装、桌面快捷方式和卸载入口 |
 
 GitHub 反代下载：
 
 - 轻量版：<https://cdn.gh-proxy.org/https://github.com/DavidDengHui/YunPanXia/releases/download/v1.0.0/YunPanXia-Lite.exe>
 - 完整版：<https://cdn.gh-proxy.org/https://github.com/DavidDengHui/YunPanXia/releases/download/v1.0.0/YunPanXia.exe>
+- 安装版：<https://cdn.gh-proxy.org/https://github.com/DavidDengHui/YunPanXia/releases/download/v1.0.0/YunPanXia_Setup_1.0.0.exe>
 
 SHA-256：
 
@@ -29,7 +31,12 @@ YunPanXia-Lite.exe
 
 YunPanXia.exe
 4b5c5b9c40313502faf7ed35fc2cac47bd29ce17eaf500015a110e503a7d64e8
+
+YunPanXia_Setup_1.0.0.exe
+b6e819c52666e43e7a9d028e2e9e5aff694c6bf56cbe7665474545fe89bf429e
 ```
+
+Gitee Release 受单个附件 100 MB 限制，`YunPanXia.exe` 分为 `YunPanXia.exe.001` 和 `YunPanXia.exe.002`，并附带 `merge-yunpanxia.cmd` 合并脚本；合并后的 SHA-256 与上面的完整版一致。`YunPanXia_Setup_1.0.0.exe` 未超过限制，可直接下载。
 
 最终用户不需要安装 Python 或运行依赖，直接运行 EXE 即可。
 
@@ -56,13 +63,13 @@ YunPanXia.exe
 
 ## 使用方法
 
-1. 双击运行 `YunPanXia-Lite.exe` 或 `YunPanXia.exe`。
+1. 运行 `YunPanXia_Setup_1.0.0.exe` 安装，或双击运行 `YunPanXia-Lite.exe`、`YunPanXia.exe`。
 2. 粘贴网盘分享链接或 GitHub/Gitee 仓库地址，程序会自动识别来源并列出内容。
 3. 链接自带提取码时会自动填入，也可以手动输入。
 4. 勾选需要下载的文件或文件夹，选择保存位置后开始下载。
 5. 需要登录时，在自动打开的浏览器窗口中完成扫码或账号登录，程序会继续解析与下载。
 
-轻量版调用系统 Edge/Chrome 的远程调试通道读取登录状态；完整版使用内置 QtWebEngine。两者都会把登录态保存在本机 `%APPDATA%\YunPanXia`，不会上传到服务器。
+轻量版调用系统 Edge/Chrome 的远程调试通道读取登录状态；完整版与安装版使用内置 QtWebEngine。所有版本都会把登录态保存在本机 `%APPDATA%\YunPanXia`，不会上传到服务器。
 
 ## 用户数据
 
@@ -141,7 +148,29 @@ $env:PYTHON = "D:\Software\mitmproxy\Scripts\python.exe"
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-### 4. 手动执行等价构建命令
+### 4. 构建内置浏览器的安装版
+
+安装 [Inno Setup 6](https://jrsoftware.org/isinfo.php) 后，在项目根目录执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Setup
+```
+
+该命令会使用完整版 PyInstaller 配置生成目录程序，保留 QtWebEngine 运行时，再编译安装包：
+
+```text
+dist-small\YunPanXia\YunPanXia.exe
+installer\YunPanXia_Setup_1.0.0.exe
+```
+
+如果 Inno Setup 安装在非标准位置，可设置 `ISCC` 环境变量：
+
+```powershell
+$env:ISCC = "D:\Tools\Inno Setup 6\ISCC.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Setup
+```
+
+### 5. 手动执行等价构建命令
 
 生成图标：
 
@@ -165,7 +194,7 @@ python -m PyInstaller --noconfirm --clean `
   build-ypx/YunPanXia-lite.spec
 ```
 
-可选的目录版，可用于 Inno Setup 安装包：
+安装版使用的目录版，包含完整 QtWebEngine 运行时：
 
 ```powershell
 python -m PyInstaller --noconfirm --clean `
@@ -179,18 +208,20 @@ python -m PyInstaller --noconfirm --clean `
 & "C:\Program Files\Inno Setup 6\ISCC.exe" installer.iss
 ```
 
-### 5. 校验构建产物
+### 6. 校验构建产物
 
 ```powershell
 Get-FileHash .\dist-lite\YunPanXia-Lite.exe -Algorithm SHA256
 Get-FileHash .\dist-onefile\YunPanXia.exe -Algorithm SHA256
+Get-FileHash .\installer\YunPanXia_Setup_1.0.0.exe -Algorithm SHA256
 ```
 
 发布构建应得到：
 
 ```text
-YunPanXia-Lite.exe  11678639 bytes
-YunPanXia.exe      129412043 bytes
+YunPanXia-Lite.exe          11678639 bytes
+YunPanXia.exe              129412043 bytes
+YunPanXia_Setup_1.0.0.exe   89142349 bytes
 ```
 
 ## 运行离线测试
@@ -231,21 +262,23 @@ python -m unittest test_download_fixes.py test_baidu.py -v
 
 ## 打包说明
 
-- 完整版保留 QtWebEngine 运行所需的核心 DLL、插件、语言包和 TLS 后端。
+- 完整版与安装版保留 QtWebEngine 运行所需的核心 DLL、插件、语言包和 TLS 后端。
 - 轻量版排除 `PySide6`、`shiboken6` 和内置浏览器宿主，运行时调用系统 Chromium。
-- 两个版本都启用 PyInstaller 字节码优化与 UPX 压缩。
-- 两个版本都显式使用 Python 自带的 OpenSSL DLL，避免打包后出现 TLS 版本冲突。
+- 安装版使用目录程序加 Inno Setup 压缩，提供安装、桌面快捷方式和卸载入口。
+- 两个单文件版本都启用 PyInstaller 字节码优化与 UPX 压缩。
+- 两个单文件版本都显式使用 Python 自带的 OpenSSL DLL，避免打包后出现 TLS 版本冲突。
 - PyInstaller 单文件程序首次启动时会解压到临时目录，因此完整版首次启动可能稍慢。
 
 ## 发布新版本
 
 1. 更新代码并运行离线测试。
-2. 执行 `build.ps1` 重新生成两个 EXE。
-3. 核对文件大小与 SHA-256。
-4. 提交代码并创建版本标签，例如 `v1.0.1`。
-5. 推送标签到 GitHub 和 Gitee。
-6. 在两个平台分别创建同名 Release，上传 `YunPanXia-Lite.exe` 与 `YunPanXia.exe`。
-7. 更新 README 中的版本号、文件大小和 SHA-256。
+2. 执行 `build.ps1` 重新生成两个单文件 EXE。
+3. 执行 `build.ps1 -Setup` 生成内置浏览器的安装包。
+4. 核对文件大小与 SHA-256。
+5. 提交代码并创建版本标签，例如 `v1.0.1`。
+6. 推送标签到 GitHub 和 Gitee。
+7. 在两个平台分别创建同名 Release，上传 `YunPanXia-Lite.exe`、`YunPanXia.exe` 与 `YunPanXia_Setup_<版本>.exe`。
+8. 更新 README 中的版本号、文件大小和 SHA-256。
 
 ## 使用边界
 
